@@ -362,3 +362,56 @@ body.has-native-camera .camera-bar{justify-content:center}
 
 #view-editor{padding-bottom:96px}
 .annot-chips{position:relative;z-index:2}
+
+/* ---------- 7.0.0: documents toolbar, folders, selection ---------- */
+.docs-tools{display:flex;gap:8px;margin:2px 0 8px}
+.tool-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border-radius:13px;
+  background:#fff;border:1.5px solid var(--line);color:#334155;font-family:inherit;font-size:12.5px;font-weight:600;
+  box-shadow:var(--shadow);cursor:pointer}
+.tool-btn svg{width:16px;height:16px;flex:none}
+.tool-btn:active{transform:translateY(1px)}
+.selectbar{display:flex;align-items:center;gap:10px;margin:8px 0;padding:9px 12px;border-radius:14px;
+  background:#E6F8FA;border:1.5px solid #B9E9EF;color:#0B4F58;font-size:12.5px;font-weight:700}
+.selectbar .btn{margin-inline-start:auto;padding:8px 14px;font-size:12.5px}
+.doc-item.picked{outline:2px solid #12B5C8;outline-offset:-2px;background:#F3FDFE}
+.d-pick{width:26px;height:26px;flex:none;border-radius:8px;border:1.5px solid #CBD5E1;background:#fff;
+  display:grid;place-items:center;color:transparent;padding:0;cursor:pointer}
+.d-pick.on{background:#12B5C8;border-color:#12B5C8;color:#fff}
+.d-pick svg{width:14px;height:14px}
+.d-folder{color:#0E9AA7;font-weight:700}
+textarea.field.ocr-out{min-height:190px;line-height:1.75;font-size:13px;padding:12px 13px;border:1.5px solid var(--line);
+  border-radius:13px;font-family:inherit;width:100%;background:#FBFCFE;color:var(--ink);outline:none;margin-bottom:12px}
+
+/* ---------- 7.0.0: colour in the interface ---------- */
+.tile-ico.teal{background:linear-gradient(140deg,#CFF6FA,#9BE9F2);color:#0B7C88}
+.tile-ico.indigo{background:linear-gradient(140deg,#E2E7FC,#C7D0F7);color:#3B49B8}
+.tile-ico.amber{background:linear-gradient(140deg,#FDEBD2,#FBD9A6);color:#A85A08}
+.tile-ico.slate{background:linear-gradient(140deg,#E9EEF5,#D6DEEA);color:#3E4C63}
+.tile{position:relative;overflow:hidden;transition:transform .15s ease}
+.tile::after{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;opacity:.9}
+.tile:nth-child(1)::after{background:linear-gradient(180deg,#22D3EE,#0E9AA7)}
+.tile:nth-child(2)::after{background:linear-gradient(180deg,#7C89F5,#4453C4)}
+.tile:nth-child(3)::after{background:linear-gradient(180deg,#F7B955,#DD8A0B)}
+.tile:nth-child(4)::after{background:linear-gradient(180deg,#8FA6C4,#5B6E8C)}
+.tile:active{transform:scale(.985)}
+.view-head h2{background:linear-gradient(90deg,#0B1526,#0E9AA7 92%);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* ---------- 7.0.0: fields that carry .field directly, and the document row ---------- */
+input.field,select.field,textarea.field{
+  display:block;width:100%;border:1.5px solid var(--line);border-radius:13px;padding:11px 13px;
+  font-family:inherit;font-size:14px;background:#fff;color:var(--ink);outline:none;
+  box-shadow:var(--shadow);transition:border-color .15s;-webkit-appearance:none;appearance:none;text-align:start}
+input.field::placeholder{color:#94A3B8}
+input.field:focus,select.field:focus,textarea.field:focus{border-color:#22D3EE;background:#fff}
+.doc-item{display:block;padding:12px 13px}
+.d-top{display:flex;align-items:center;gap:10px}
+.doc-item .d-main{flex:1;min-width:0}
+.doc-item .d-name{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  line-height:1.45;word-break:break-word;font-size:13.5px}
+.doc-item .d-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.d-acts{display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid #EEF2F7}
+.d-acts button{flex:1;padding:7px 4px;border-radius:10px;background:#F1F5F9;color:#334155;border:none;
+  font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+.d-acts button.danger{background:#FDEDED;color:#C0392B}
+.d-acts button:active{transform:translateY(1px)}
+.d-pick{margin-inline-start:4px}

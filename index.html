@@ -138,6 +138,7 @@
           <button class="btn btn-primary" id="btn-export-pdf">تصدير PDF</button>
         </div>
         <button class="btn btn-outline wide" id="btn-export-word">تصدير Word (قراءة نص عربي)</button>
+        <button class="btn btn-ghost wide" id="btn-copy-text">استخراج النص ونسخه</button>
         <p class="hint">تصدير PDF بيحط كل صفحة زي ما هي. تصدير Word بيقرا النص العربي من الصورة. على ورقة بسيطة وواضحة بيوصل 8 كلمات صح من كل 10، وعلى مستند حقيقي فيه فقرات وجداول بينزل لـ4–6 — فاعتبرها مسودة تحتاج مراجعة.</p>
       </div>
     </section>
@@ -177,7 +178,8 @@
           <output id="fine-out">0°</output>
         </label>
         <div class="chips" id="filter-chips">
-          <button class="chip active" data-filter="color">ألوان</button>
+          <button class="chip active" data-filter="color">ألوان نضيفة</button>
+          <button class="chip" data-filter="photo">صورة أصلية</button>
           <button class="chip" data-filter="bright">ساطع</button>
           <button class="chip" data-filter="magnet">مغناطيس</button>
           <button class="chip" data-filter="text">توضيح نص</button>
@@ -258,6 +260,24 @@
     <!-- ============ DOCS ============ -->
     <section class="view" id="view-docs">
       <div class="view-head"><h2>مستنداتي</h2><p>كل ملف صدّرته بيتحفظ هنا على جهازك.</p></div>
+      <input id="docs-search" class="field docs-search" placeholder="ابحث باسم المستند" />
+      <div class="chips" id="docs-folders"></div>
+      <div class="docs-tools">
+        <button class="tool-btn" id="btn-docs-backup" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v10m0 0 4-4m-4 4-4-4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v2.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V16" stroke-linecap="round"/></svg>
+          نسخة احتياطية
+        </button>
+        <button class="tool-btn" id="btn-docs-restore" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21V11m0 0 4 4m-4-4-4 4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 8V5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5V8" stroke-linecap="round"/></svg>
+          استرجاع
+        </button>
+        <input type="file" id="backup-input" accept=".zip,application/zip" hidden />
+      </div>
+      <div id="docs-selbar" class="selectbar" hidden>
+        <span id="docs-selcount"></span>
+        <button class="btn btn-primary sm" id="btn-merge-docs" type="button">اجمعهم في PDF</button>
+        <button class="link-btn" id="btn-clear-sel" type="button">إلغاء</button>
+      </div>
       <div id="docs-list" class="doc-list"></div>
     </section>
 
@@ -339,7 +359,7 @@
         <h2>Zeko Scanner</h2>
         <p class="owner-ar" data-owner-ar>محمد ماجد، مالك ومطور</p>
         <p class="owner-en" data-owner-en>ENG/ MOHAMED MAGED · OWNER &amp; DEVELOPER</p>
-        <p class="ver">الإصدار <span id="app-version">2.2.0</span></p>
+        <p class="ver">الإصدار <span id="app-version">7.0.0</span></p>
       </div>
       <div class="card">
         <h3>إيه اللي بيعمله</h3>

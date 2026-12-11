@@ -252,9 +252,67 @@ function enhanceColor(canvas, mode) {
   return canvas;
 }
 
-// mode: 'color' | 'bright' | 'magnet' | 'text' | 'auto' | 'bw' | 'gray'
+// مسح ملوّن نضيف: بيشيل صفرة الإضاءة والظل ويسيب الورقة بيضا والحبر بلونه.
+// كل قناة بتتقسم على خلفيتها المتفرّجة، فالورقة بتبقى بيضا في التلات قنوات
+// والحبر بيحتفظ بدرجته. بعدها تباين لطيف وتشبّع خفيف عشان الصورة ما تبقاش باهتة.
+function flattenColor(canvas, { power = 0.82, sat = 1.16, blend = 0.08 } = {}) {
+  const ctx = canvas.getContext('2d');
+  const { width: w, height: h } = canvas;
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  // الخلفية بتتحسب على نسخة مصغّرة (ربع المقاس) — أسرع ١٦ مرة ونتيجتها ناعمة أصلاً
+  const sw = Math.max(8, Math.round(w / 4));
+  const sh = Math.max(8, Math.round(h / 4));
+  const small = document.createElement('canvas');
+  small.width = sw;
+  small.height = sh;
+  const sctx = small.getContext('2d');
+  sctx.drawImage(canvas, 0, 0, sw, sh);
+  const sd = sctx.getImageData(0, 0, sw, sh).data;
+  const n = sw * sh;
+  const chR = new Float32Array(n);
+  const chG = new Float32Array(n);
+  const chB = new Float32Array(n);
+  for (let i = 0, j = 0; i < sd.length; i += 4, j++) {
+    chR[j] = sd[i];
+    chG[j] = sd[i + 1];
+    chB[j] = sd[i + 2];
+  }
+  const r = Math.max(6, Math.round(Math.max(sw, sh) / 9));
+  const bR = boxBlur(chR, sw, sh, r);
+  const bG = boxBlur(chG, sw, sh, r);
+  const bB = boxBlur(chB, sw, sh, r);
+  for (let y = 0, i = 0; y < h; y++) {
+    const sy = Math.min(sh - 1, (y * sh / h) | 0);
+    for (let x = 0; x < w; x++, i += 4) {
+      const sx = Math.min(sw - 1, (x * sw / w) | 0);
+      const b = sy * sw + sx;
+      const refR = Math.max(20, bR[b]);
+      const refG = Math.max(20, bG[b]);
+      const refB = Math.max(20, bB[b]);
+      const lum = 0.299 * refR + 0.587 * refG + 0.114 * refB;
+      // قسوة أقل في المناطق الغامقة عشان الحبر ما يبانش مسطّح
+      const k = lum < 70 ? 0.55 : 1;
+      let R = 255 * Math.pow(d[i] / refR, power * k);
+      let G = 255 * Math.pow(d[i + 1] / refG, power * k);
+      let B = 255 * Math.pow(d[i + 2] / refB, power * k);
+      const m = 0.299 * R + 0.587 * G + 0.114 * B;
+      R = m + (R - m) * sat;
+      G = m + (G - m) * sat;
+      B = m + (B - m) * sat;
+      d[i] = R * (1 - blend) + d[i] * blend;
+      d[i + 1] = G * (1 - blend) + d[i + 1] * blend;
+      d[i + 2] = B * (1 - blend) + d[i + 2] * blend;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+// mode: 'color' | 'photo' | 'bright' | 'magnet' | 'text' | 'auto' | 'bw' | 'gray'
 export function applyFilter(canvas, mode = 'color') {
-  if (mode === 'color') return canvas;
+  if (mode === 'photo') return canvas;
+  if (mode === 'color' || mode === 'auto') return flattenColor(canvas);
   if (mode === 'bright' || mode === 'magnet' || mode === 'text') return enhanceColor(canvas, mode);
   const ctx = canvas.getContext('2d');
   const { width: w, height: h } = canvas;

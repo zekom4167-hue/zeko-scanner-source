@@ -17,6 +17,8 @@ import {
 } from './imaging.js';
 import { detectPageQuad } from './detect.js';
 import { saveDoc, listDocs, getDoc, deleteDoc, loadSettings, saveSettings } from './store.js';
+import { zipSync, unzipSync } from 'fflate';
+import { PDFDocument } from 'pdf-lib';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -36,6 +38,11 @@ const state = {
   createDraft: { title: '', body: '' },
   pendingSig: null, // signature being placed
   place: null, // { pageIndex, rect }
+  docsAll: [],
+  docsQuery: '',
+  docsFolder: '',
+  docsSel: new Set(),
+  folderList: [],
 };
 
 /* ------------------------------------------------------------------ helpers */
@@ -219,29 +226,315 @@ async function renderHome() {
   host.innerHTML = state.docs.map(docRowHtml).join('');
 }
 
-function docRowHtml(d) {
+function docRowHtml(d, opts = {}) {
   const kind = d.type === 'docx' ? 'docx' : 'pdf';
-  return `<div class="doc-item">
-    <span class="d-ico ${kind}">${kind === 'pdf' ? 'PDF' : 'DOC'}</span>
-    <div class="d-main">
-      <div class="d-name">${escapeHtml(d.name)}</div>
-      <div class="d-meta">${fmtDate(d.date)} · ${fmtSize(d.size)}</div>
+  const folder = (d.folder || '').trim();
+  const picked = state.docsSel.has(d.id);
+  const pick = opts.selectable
+    ? `<button class="d-pick${picked ? ' on' : ''}" title="اختار المستند" onclick="window.__zs.toggleDocSel('${d.id}')">
+         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+       </button>`
+    : '';
+  return `<div class="doc-item${picked ? ' picked' : ''}">
+    <div class="d-top">
+      <span class="d-ico ${kind}">${kind === 'pdf' ? 'PDF' : 'DOC'}</span>
+      <div class="d-main">
+        <div class="d-name">${escapeHtml(d.name)}</div>
+        <div class="d-meta">${folder ? `<span class="d-folder">${escapeHtml(folder)}</span> · ` : ''}${fmtDate(d.date)} · ${fmtSize(d.size)}</div>
+      </div>
+      ${pick}
     </div>
-    <div class="d-act">
-      <button title="حفظ" onclick="window.__zs.downloadDoc('${d.id}')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m0 0 4-4m-4 4-4-4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19h14" stroke-linecap="round"/></svg>
-      </button>
-      <button title="حذف" onclick="window.__zs.removeDoc('${d.id}')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 7h12M9 7V5h6v2M8 7l1 12h6l1-12" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
+    <div class="d-acts">
+      <button onclick="window.__zs.renameDoc('${d.id}')">غيّر الاسم</button>
+      <button onclick="window.__zs.setDocFolder('${d.id}')">مجلد</button>
+      <button onclick="window.__zs.downloadDoc('${d.id}')">حفظ</button>
+      <button class="danger" onclick="window.__zs.removeDoc('${d.id}')">حذف</button>
     </div>
   </div>`;
 }
 
 async function renderDocs() {
-  const docs = await listDocs(80);
+  state.docsAll = await listDocs(500);
+  state.folderList = [...new Set(state.docsAll.map((d) => (d.folder || '').trim()).filter(Boolean))].sort();
+  state.docsSel.forEach((id) => {
+    if (!state.docsAll.some((d) => d.id === id)) state.docsSel.delete(id);
+  });
+  renderDocsFolders();
+  paintDocs();
+}
+
+function renderDocsFolders() {
+  const host = $('#docs-folders');
+  if (!host) return;
+  const counts = new Map();
+  state.docsAll.forEach((d) => {
+    const f = (d.folder || '').trim();
+    if (f) counts.set(f, (counts.get(f) || 0) + 1);
+  });
+  const chips = [
+    `<button class="chip${state.docsFolder === '' ? ' active' : ''}" onclick="window.__zs.setFolderAt(-1)">الكل (${state.docsAll.length})</button>`,
+  ];
+  state.folderList.forEach((f, i) => {
+    chips.push(
+      `<button class="chip${state.docsFolder === f ? ' active' : ''}" onclick="window.__zs.setFolderAt(${i})">${escapeHtml(f)} (${counts.get(f) || 0})</button>`
+    );
+  });
+  host.innerHTML = chips.join('');
+}
+
+function paintDocs() {
   const host = $('#docs-list');
-  host.innerHTML = docs.length ? docs.map(docRowHtml).join('') : `<div class="empty">مفيش مستندات محفوظة لحد الآن.</div>`;
+  if (!host) return;
+  const q = state.docsQuery.trim().toLowerCase();
+  const rows = state.docsAll.filter((d) => {
+    if (state.docsFolder && (d.folder || '').trim() !== state.docsFolder) return false;
+    if (!q) return true;
+    return (d.name || '').toLowerCase().includes(q) || (d.folder || '').toLowerCase().includes(q);
+  });
+  host.innerHTML = rows.length
+    ? rows.map((d) => docRowHtml(d, { selectable: true })).join('')
+    : `<div class="empty">${state.docsAll.length ? 'مفيش نتايج بالبحث ده.' : 'مفيش مستندات محفوظة لحد الآن.'}</div>`;
+  const bar = $('#docs-selbar');
+  if (bar) {
+    bar.hidden = state.docsSel.size === 0;
+    const c = $('#docs-selcount');
+    if (c) c.textContent = `مختار: ${state.docsSel.size}`;
+  }
+}
+
+function setFolderAt(i) {
+  state.docsFolder = i < 0 ? '' : state.folderList[i] || '';
+  renderDocsFolders();
+  paintDocs();
+}
+
+function toggleDocSel(id) {
+  if (state.docsSel.has(id)) state.docsSel.delete(id);
+  else state.docsSel.add(id);
+  paintDocs();
+}
+
+function clearDocSel() {
+  state.docsSel.clear();
+  paintDocs();
+}
+
+async function renameDoc(id) {
+  const d = await getDoc(id);
+  if (!d) return;
+  openSheet(`
+    <h3>اسم المستند</h3>
+    <p class="sub">الاسم ده هو اللي بيتحفظ على جهازك وبيظهر في البحث.</p>
+    <input id="rn-input" class="field" value="${escapeHtml(d.name)}" />
+    <button class="btn btn-primary wide" id="rn-save">حفظ الاسم</button>`);
+  const save = async () => {
+    const v = (($('#rn-input') || {}).value || '').trim();
+    if (!v) {
+      toast('اكتب اسم الأول');
+      return;
+    }
+    d.name = v;
+    await saveDoc(d);
+    closeSheet();
+    toast('الاسم اتغيّر');
+    renderDocs();
+    renderHome();
+  };
+  $('#rn-save').addEventListener('click', save);
+  $('#rn-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') save();
+  });
+}
+
+async function setDocFolder(id) {
+  const d = await getDoc(id);
+  if (!d) return;
+  const cur = (d.folder || '').trim();
+  const chips = state.folderList
+    .map(
+      (f, i) =>
+        `<button class="chip${cur === f ? ' active' : ''}" onclick="window.__zs.assignFolder('${id}', ${i})">${escapeHtml(f)}</button>`
+    )
+    .join('');
+  openSheet(`
+    <h3>مجلد المستند</h3>
+    <div class="chips">${chips}<button class="chip${cur ? '' : ' active'}" onclick="window.__zs.assignFolder('${id}', -1)">بدون مجلد</button></div>
+    <input id="fd-input" class="field" placeholder="مجلد جديد — اكتب اسمه هنا" value="" />
+    <button class="btn btn-primary wide" id="fd-save">حفظ</button>`);
+  $('#fd-save').addEventListener('click', async () => {
+    const v = (($('#fd-input') || {}).value || '').trim();
+    if (!v) {
+      toast('اكتب اسم المجلد');
+      return;
+    }
+    d.folder = v;
+    await saveDoc(d);
+    closeSheet();
+    toast('اتحفظ في مجلد ' + v);
+    renderDocs();
+    renderHome();
+  });
+}
+
+async function assignFolder(id, i) {
+  const d = await getDoc(id);
+  if (!d) return;
+  d.folder = i < 0 ? '' : state.folderList[i] || '';
+  await saveDoc(d);
+  closeSheet();
+  toast(d.folder ? 'اتحفظ في مجلد ' + d.folder : 'اتشال من المجلد');
+  renderDocs();
+  renderHome();
+}
+
+async function mergeSelected() {
+  const ids = [...state.docsSel];
+  if (ids.length < 2) {
+    toast('اختار مستندين على الأقل');
+    return;
+  }
+  if (!requireQuota()) return;
+  busy('بنجمع الملفات في PDF واحد…');
+  try {
+    const out = await PDFDocument.create();
+    let used = 0;
+    for (const id of ids) {
+      const d = await getDoc(id);
+      if (!d || d.type !== 'pdf') continue;
+      const src = await PDFDocument.load(new Uint8Array(await d.blob.arrayBuffer()));
+      const pages = await out.copyPages(src, src.getPageIndices());
+      pages.forEach((pg) => out.addPage(pg));
+      used += 1;
+    }
+    if (!used) throw new Error('no-pdf');
+    out.setCreator('Zeko Scanner');
+    out.setProducer('Zeko Scanner — Mohamed Maged');
+    const bytes = await out.save();
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    if (!consumeExport()) return;
+    await saveAndDeliver(blob, `Zeko Scanner - مجمّع ${new Date().toLocaleDateString('ar-EG')}.pdf`, 'pdf');
+    state.docsSel.clear();
+    renderDocs();
+    toast(`اتجمعوا في ملف واحد (${out.getPageCount()} صفحة)`);
+  } catch (e) {
+    console.error(e);
+    toast('الجمع فشل — جرّب ملفين PDF');
+  } finally {
+    unbusy();
+  }
+}
+
+async function backupAll() {
+  const docs = await listDocs(1000);
+  if (!docs.length) {
+    toast('مفيش مستندات تعمل لها نسخة');
+    return;
+  }
+  busy('بنجهّز النسخة الاحتياطية…');
+  try {
+    const files = {};
+    const index = [];
+    for (const d of docs) {
+      const type = d.type === 'docx' ? 'docx' : 'pdf';
+      const path = `docs/${d.id}.${type}`;
+      files[path] = new Uint8Array(await d.blob.arrayBuffer());
+      index.push({ id: d.id, name: d.name, folder: d.folder || '', type, size: d.size, date: d.date, path });
+    }
+    files['zeko-backup.json'] = new TextEncoder().encode(
+      JSON.stringify({ app: 'Zeko Scanner', version: '7.0.0', date: Date.now(), docs: index }, null, 2)
+    );
+    const zip = zipSync(files, { level: 0 });
+    const blob = new Blob([zip], { type: 'application/zip' });
+    await deliver(blob, `Zeko Scanner - نسخة احتياطية ${new Date().toISOString().slice(0, 10)}.zip`);
+    toast(`النسخة جاهزة — ${index.length} مستند`);
+  } catch (e) {
+    console.error(e);
+    toast('النسخة الاحتياطية فشلت');
+  } finally {
+    unbusy();
+  }
+}
+
+async function restoreBackup(file) {
+  if (!file) return;
+  busy('بنرجّع الملفات…');
+  try {
+    const zip = unzipSync(new Uint8Array(await file.arrayBuffer()));
+    const metaRaw = zip['zeko-backup.json'];
+    if (!metaRaw) {
+      toast('الملف ده مش نسخة احتياطية من زيكو');
+      return;
+    }
+    const meta = JSON.parse(new TextDecoder().decode(metaRaw));
+    let n = 0;
+    for (const item of meta.docs || []) {
+      const data = zip[item.path];
+      if (!data) continue;
+      const type = item.type === 'docx' ? 'docx' : 'pdf';
+      const blob = new Blob([data], {
+        type: type === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf',
+      });
+      await saveDoc({
+        id: 'doc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        name: item.name || 'مستند',
+        folder: item.folder || '',
+        type,
+        size: blob.size,
+        date: item.date || Date.now(),
+        blob,
+      });
+      n += 1;
+    }
+    toast(n ? `اترجع ${n} مستند` : 'مفيش ملفات جوه النسخة');
+    renderDocs();
+    renderHome();
+  } catch (e) {
+    console.error(e);
+    toast('الاسترجاع فشل — الملف ممكن يكون بايظ');
+  } finally {
+    unbusy();
+  }
+}
+
+async function copyScanText() {
+  if (!state.pages.length) {
+    toast('مفيش صفحات');
+    return;
+  }
+  busy('بنقرا النص من الصفحات…');
+  try {
+    const { ocrCanvas } = await import('./ocr.js');
+    const parts = [];
+    for (let i = 0; i < state.pages.length; i++) {
+      $('#busy-text').textContent = `بنقرا صفحة ${i + 1} من ${state.pages.length}…`;
+      const c = renderForOcr(state.pages[i], 1700);
+      const res = await ocrCanvas(c, (m) => {
+        $('#busy-text').textContent = `بنقرا صفحة ${i + 1} من ${state.pages.length}… ${m}%`;
+      });
+      parts.push((res.text || '').trim());
+    }
+    const text = parts.join('\n\n').trim();
+    openSheet(`
+      <h3>النص اللي اتقرأ</h3>
+      <p class="sub">قراءة من صورة، فمش دقيقة ١٠٠٪ — راجعه قبل ما تستخدمه.</p>
+      <textarea id="ocr-out" class="field ocr-out">${escapeHtml(text || '')}</textarea>
+      <button class="btn btn-primary wide" id="ocr-copy">انسخ النص</button>`);
+    $('#ocr-copy').addEventListener('click', async () => {
+      const ta = $('#ocr-out');
+      try {
+        await navigator.clipboard.writeText(ta.value);
+        toast('اتنسخ');
+      } catch (e) {
+        ta.select();
+        try { document.execCommand('copy'); toast('اتنسخ'); } catch (e2) { toast('النسخ مش متاح — اختار النص بإيدك'); }
+      }
+    });
+  } catch (e) {
+    console.error(e);
+    toast('قراءة النص فحتاجة نت — جرّب وانت متصل');
+  } finally {
+    unbusy();
+  }
 }
 
 async function downloadDoc(id) {
@@ -252,6 +545,7 @@ async function downloadDoc(id) {
 
 async function removeDoc(id) {
   await deleteDoc(id);
+  state.docsSel.delete(id);
   toast('اتحذف من الجهاز');
   renderDocs();
   renderHome();
@@ -1026,7 +1320,7 @@ function renderUploads() {
       const actions = isImg
         ? `<button onclick="window.__zs.imageToPdf('${u.id}')">→ PDF</button>`
         : ext === 'pdf'
-        ? `<button onclick="window.__zs.pdfToWord('${u.id}')">→ Word</button>`
+        ? `<button onclick="window.__zs.downloadDoc('${u.id}')" disabled>PDF — اتصدّر خلاص</button>`
         : `<button onclick="window.__zs.textToPdf('${u.id}')">→ PDF</button>
            <button onclick="window.__zs.textToWord('${u.id}')">→ Word</button>`;
       return `<div class="up-item">
@@ -1910,6 +2204,31 @@ function bindEvents() {
   });
   $('#btn-export-pdf').addEventListener('click', exportScanPdf);
   $('#btn-export-word').addEventListener('click', exportScanWord);
+  const copyText = $('#btn-copy-text');
+  if (copyText) copyText.addEventListener('click', copyScanText);
+  const docsSearch = $('#docs-search');
+  if (docsSearch)
+    docsSearch.addEventListener('input', (e) => {
+      state.docsQuery = e.target.value || '';
+      paintDocs();
+    });
+  const bkBtns = [
+    ['#btn-docs-backup', backupAll],
+    ['#btn-docs-restore', () => { const i = $('#backup-input'); if (i) i.click(); }],
+    ['#btn-merge-docs', mergeSelected],
+    ['#btn-clear-sel', clearDocSel],
+  ];
+  bkBtns.forEach(([sel, fn]) => {
+    const el = $(sel);
+    if (el) el.addEventListener('click', fn);
+  });
+  const bkInput = $('#backup-input');
+  if (bkInput)
+    bkInput.addEventListener('change', async (e) => {
+      const f = (e.target.files || [])[0];
+      e.target.value = '';
+      if (f) await restoreBackup(f);
+    });
 
   const pickInput = document.createElement('input');
   pickInput.type = 'file';
@@ -2094,6 +2413,14 @@ window.__zs = {
   movePage,
   downloadDoc,
   removeDoc,
+  renameDoc,
+  setDocFolder,
+  assignFolder,
+  setFolderAt,
+  toggleDocSel,
+  mergeSelected,
+  backupAll,
+  copyScanText,
   imageToPdf,
   imagesToPdf,
   textToPdf,
