@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset=utf-8><style>
+body{margin:0;background:#222;display:flex;flex-wrap:wrap;gap:8px;padding:8px;font-family:sans-serif;color:#fff}
+figure{margin:0}
+canvas{width:330px;display:block;background:#000}
+figcaption{font-size:13px;padding:4px}
+</style></head><body>
+<script type="module">
+window.__useDetect = location.search.includes("detect");
+import { fitCanvas, warpPerspective, applyFilter } from '../src/imaging.js';
+import { detectPageQuad } from '../src/detect.js';
+const img = new Image();
+img.src = 'photo-page.jpg';
+await img.decode();
+const quad = window.__quad || [[0.012,0.004],[0.875,0.018],[0.862,0.845],[0.006,0.828]];
+const src = fitCanvas(img, 2400);
+const det = detectPageQuad(src, null);
+const useQuad = window.__useDetect ? (det || quad) : quad;
+const quadPx = useQuad.map(([x,y]) => [x*src.width, y*src.height]);
+const warped = warpPerspective(src, quadPx, 2000);
+const modes = ['color','gray','auto','bw'];
+for (const m of modes) {
+  const c = document.createElement('canvas');
+  c.width = warped.width; c.height = warped.height;
+  c.getContext('2d').drawImage(warped, 0, 0);
+  applyFilter(c, m);
+  const fig = document.createElement('figure');
+  const cap = document.createElement('figcaption');
+  cap.textContent = m + (det ? ' det=' + det.map(p=>p.map(v=>v.toFixed(2)).join(',')).join(' | ') : ' no-detect');
+  fig.appendChild(cap); fig.appendChild(c);
+  document.body.appendChild(fig);
+}
+window.__ready = true;
+</script></body></html>

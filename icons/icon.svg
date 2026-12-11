@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#111C36"/>
+      <stop offset="0.55" stop-color="#0B1526"/>
+      <stop offset="1" stop-color="#060C18"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0"/>
+      <stop offset="0.18" stop-color="#22D3EE"/>
+      <stop offset="0.82" stop-color="#67E8F9"/>
+      <stop offset="1" stop-color="#67E8F9" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-60%" width="160%" height="220%">
+      <feGaussianBlur stdDeviation="12" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="118" fill="url(#bg)"/>
+
+  <!-- scan corner brackets -->
+  <g stroke="#2DD4BF" stroke-opacity="0.55" stroke-width="14" stroke-linecap="round" fill="none">
+    <path d="M132 108 H108 V176"/>
+    <path d="M380 108 H404 V176"/>
+    <path d="M132 404 H108 V336"/>
+    <path d="M380 404 H404 V336"/>
+  </g>
+
+  <!-- the Z: a document edge swept by the scanner -->
+  <path d="M168 168 H344 L168 344 H344" fill="none" stroke="#F8FAFC" stroke-width="58"
+        stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- scan beam -->
+  <g filter="url(#glow)">
+    <rect x="52" y="242" width="408" height="20" rx="10" fill="url(#beam)"/>
+  </g>
+  <rect x="96" y="248" width="320" height="8" rx="4" fill="#ECFEFF" fill-opacity="0.9"/>
+</svg>

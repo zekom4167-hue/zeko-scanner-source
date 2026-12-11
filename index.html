@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1526">
+<meta name="description" content="Zeko Scanner — ماسح ضوئي ومُنشئ مستندات عربي: امسح أي ورقة بالكاميرا وصدّرها PDF، واكتب أو ارفع أي ملف وصدّره PDF أو Word.">
+<title>Zeko Scanner — ماسح ومُنشئ المستندات</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zeko Scanner">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <img src="icons/icon-96.png" alt="" class="brand-icon">
+      <div class="brand-text">
+        <h1>Zeko Scanner</h1>
+        <p>محمد ماجد، مالك ومطوّر</p>
+      </div>
+    </div>
+    <button class="icon-btn" id="btn-about" aria-label="عن البرنامج">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.6" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <main id="main">
+
+    <!-- ============ HOME ============ -->
+    <section class="view active" id="view-home">
+      <div class="hero">
+        <div class="hero-badge">مستندات عربية — PDF و Word</div>
+        <h2>امسح أي ورقة.<br>وطلّعها ملف نضيف.</h2>
+        <p>كاميرا، قص، تحسين، وتصدير PDF بضغطة. واكتب أو ارفع أي حاجة وصدّرها PDF أو Word.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" data-go="scan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" stroke-linecap="round"/><path d="M4 12h16" stroke-linecap="round"/></svg>
+            ابدأ مسح
+          </button>
+          <button class="btn btn-ghost" data-go="create">إنشاء مستند</button>
+        </div>
+      </div>
+
+      <div class="tiles">
+        <button class="tile" data-go="scan">
+          <span class="tile-ico teal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5" stroke-linecap="round"/></svg>
+          </span>
+          <b>مسح ضوئي</b>
+          <small>كاميرا ← صفحات ← PDF</small>
+        </button>
+        <button class="tile" data-go="create">
+          <span class="tile-ico indigo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h16" stroke-linecap="round"/><path d="M7 16 15.5 7.5a2.1 2.1 0 0 1 3 3L10 19H7v-3Z" stroke-linejoin="round"/></svg>
+          </span>
+          <b>إنشاء مستند</b>
+          <small>اكتب ← PDF أو Word</small>
+        </button>
+        <button class="tile" data-go="upload">
+          <span class="tile-ico amber">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0L8 8m4-4 4 4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" stroke-linecap="round"/></svg>
+          </span>
+          <b>رفع ملف</b>
+          <small>صورة / TXT / Word ← PDF</small>
+        </button>
+        <button class="tile" data-go="sign">
+          <span class="tile-ico slate">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 17c3.5 0 4-9 7-9 2.4 0 1.6 7 4 7 1.6 0 2-3 4-3" stroke-linecap="round"/><path d="M4 20h16" stroke-linecap="round"/></svg>
+          </span>
+          <b>التوقيعات</b>
+          <small>ارسم أو ارفع توقيعك</small>
+        </button>
+      </div>
+
+      <div class="plan-card" id="plan-card"></div>
+
+      <div class="section-head">
+        <h3>آخر المستندات</h3>
+        <button class="link-btn" data-go="docs">الكل</button>
+      </div>
+      <div id="home-docs" class="doc-list"></div>
+    </section>
+
+    <!-- ============ SCAN ============ -->
+    <section class="view" id="view-scan">
+      <div class="view-head">
+        <h2>مسح ضوئي</h2>
+        <p>صوّر الورقة، والبرنامج يعدّلها ويطلّعها PDF.</p>
+      </div>
+
+      <div id="scan-camera" class="scan-camera">
+        <div class="camera-frame" id="camera-frame">
+          <video id="camera" playsinline muted></video>
+          <div class="scan-overlay" id="scan-overlay">
+            <span class="corner tl"></span><span class="corner tr"></span>
+            <span class="corner bl"></span><span class="corner br"></span>
+            <span class="beam"></span>
+          </div>
+          <div class="camera-empty" id="camera-empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1L9 4h6l1.5 2h1A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-8Z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
+            <p>الكاميرا مش مفتوحة</p>
+            <button class="btn btn-primary sm" id="btn-open-camera">افتح الكاميرا</button>
+            <button class="link-btn" id="btn-pick-photo">أو اختار صورة من المعرض</button>
+          </div>
+        </div>
+        <div class="camera-bar">
+          <button class="round-btn" id="btn-torch" title="الفلاش" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2 4.5 13.5H11l-1 8.5L19.5 10H13l1-8Z" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="shutter" id="btn-capture" aria-label="التقاط">
+            <span></span>
+          </button>
+          <button class="round-btn" id="btn-camera-pick" title="من المعرض">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17.5 5-4.5 3.5 3 3-2.5 3.5 3" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="page-strip" id="scan-strip"></div>
+        <div class="scan-actions">
+          <button class="btn btn-ghost" id="btn-card-mode" type="button">وضع البطاقة (وش وضهر)</button>
+          <button class="btn btn-primary" id="btn-scan-done" disabled>راجع الصفحات (<span id="scan-count">0</span>)</button>
+        </div>
+        <p class="cam-path" id="cam-path"></p>
+        <div class="cam-diag-row"><button class="link-btn" id="btn-cam-diag" type="button">اختبار الكاميرا</button></div>
+        <p class="hint">نصيحة: حُط الورقة على سطح غامق وبعيد عن الضوء المباشر، وخلّي الورقة كلها جوه الإطار.</p>
+      </div>
+
+      <div id="scan-review" hidden>
+        <div class="section-head"><h3>الصفحات</h3><span class="pill" id="review-count"></span></div>
+        <div id="review-list" class="page-grid"></div>
+        <div class="row gap">
+          <button class="btn btn-ghost" id="btn-scan-more">+ صفحة كمان</button>
+          <button class="btn btn-primary" id="btn-export-pdf">تصدير PDF</button>
+        </div>
+        <button class="btn btn-outline wide" id="btn-export-word">تصدير Word (قراءة نص عربي)</button>
+        <p class="hint">تصدير PDF بيحط كل صفحة زي ما هي. تصدير Word بيقرا النص العربي من الصورة. على ورقة بسيطة وواضحة بيوصل 8 كلمات صح من كل 10، وعلى مستند حقيقي فيه فقرات وجداول بينزل لـ4–6 — فاعتبرها مسودة تحتاج مراجعة.</p>
+      </div>
+    </section>
+
+    <!-- ============ PAGE EDITOR ============ -->
+    <section class="view" id="view-editor">
+      <div class="view-head row between">
+        <div><h2>تعديل الصفحة</h2><p id="editor-sub">قص، تدوير، وتحسين</p></div>
+        <button class="icon-btn dark" id="btn-editor-close" aria-label="رجوع">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div class="editor-stage">
+        <canvas id="editor-canvas"></canvas>
+        <div id="crop-layer" class="crop-layer" hidden>
+          <svg id="crop-svg" preserveAspectRatio="none"><polygon id="crop-poly"></polygon></svg>
+          <div class="handle" data-i="0"></div><div class="handle" data-i="1"></div>
+          <div class="handle" data-i="2"></div><div class="handle" data-i="3"></div>
+        </div>
+      </div>
+        <div class="chips annot-chips">
+          <button class="chip" id="btn-annot-text" type="button">نص</button>
+          <button class="chip" id="btn-annot-hl" type="button">تظليل</button>
+          <button class="chip" id="btn-annot-pen" type="button">رسم</button>
+          <button class="chip" id="btn-annot-clear" type="button">امسح التعديلات</button>
+        </div>
+      <div class="editor-tools">
+        <div class="tool-row">
+          <button class="tool" id="btn-rot-l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" stroke-linecap="round"/><path d="M3 4.5V10h5.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>لف يسار</span></button>
+          <button class="tool" id="btn-rot-r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1" stroke-linecap="round"/><path d="M21 4.5V10h-5.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>لف يمين</span></button>
+          <button class="tool" id="btn-crop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3v13a2 2 0 0 0 2 2h13" stroke-linecap="round"/><path d="M3 6h13a2 2 0 0 1 2 2v13" stroke-linecap="round"/></svg><span>قص</span></button>
+          <button class="tool" id="btn-reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12a8 8 0 1 1 2.3 5.7" stroke-linecap="round"/><path d="M4 19v-5h5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>إرجاع</span></button>
+        </div>
+        <label class="slider-row">
+          <span>ميلان</span>
+          <input type="range" id="fine-angle" min="-12" max="12" step="0.5" value="0">
+          <output id="fine-out">0°</output>
+        </label>
+        <div class="chips" id="filter-chips">
+          <button class="chip active" data-filter="color">ألوان</button>
+          <button class="chip" data-filter="bright">ساطع</button>
+          <button class="chip" data-filter="magnet">مغناطيس</button>
+          <button class="chip" data-filter="text">توضيح نص</button>
+          <button class="chip" data-filter="gray">رمادي</button>
+          <button class="chip" data-filter="bw">أبيض وأسود</button>
+        </div>
+        <div class="row gap">
+          <button class="btn btn-ghost" id="btn-editor-split">اقسم صفحتين</button>
+          <button class="btn btn-ghost" id="btn-editor-delete">حذف</button>
+          <button class="btn btn-primary" id="btn-editor-apply">تم</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CREATE ============ -->
+    <section class="view" id="view-create">
+      <div class="view-head"><h2>إنشاء مستند</h2><p>اكتب أو الصق أي نص، وصدّره PDF أو Word.</p></div>
+      <div class="card">
+        <label class="field">
+          <span>عنوان المستند</span>
+          <input type="text" id="doc-title" placeholder="مثال: عرض سعر — إكسل للمقاولات" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>النص</span>
+          <textarea id="doc-body" rows="10" placeholder="اكتب هنا… أول سطر يبدأ بـ # يطلع عنوان، و - يطلع قائمة."></textarea>
+        </label>
+        <div class="opts-grid">
+          <label class="field sm"><span>الخط</span>
+            <select id="doc-font"><option value="amiri">نسخ (Amiri)</option><option value="almarai">حديث (Almarai)</option></select>
+          </label>
+          <label class="field sm"><span>المقاس</span>
+            <select id="doc-size"><option value="12">12</option><option value="13" selected>13</option><option value="14">14</option><option value="16">16</option></select>
+          </label>
+          <label class="field sm"><span>الصفحة</span>
+            <select id="doc-page"><option value="A4">A4</option><option value="Letter">Letter</option></select>
+          </label>
+        </div>
+      </div>
+      <div class="row gap">
+        <button class="btn btn-primary" id="btn-create-pdf">تصدير PDF</button>
+        <button class="btn btn-outline" id="btn-create-word">تصدير Word</button>
+      </div>
+      <p class="hint">النص العربي بيتصدّر بخط حقيقي جوه الملف — PDF للنص والطباعة، وWord لو عايز تعدّل بعدين.</p>
+    </section>
+
+    <!-- ============ UPLOAD ============ -->
+    <section class="view" id="view-upload">
+      <div class="view-head"><h2>رفع ملف</h2><p>صورة تطلع PDF، وملف نص أو Word يطلع PDF أو Word.</p></div>
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="file-input" multiple accept="image/*,.txt,.docx,.pdf,text/plain">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m0 0L8 8m4-4 4 4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" stroke-linecap="round"/></svg>
+        <b>اختار ملف أو أكتر</b>
+        <small>صور (JPG/PNG) · نص TXT · Word DOCX</small>
+      </label>
+      <div id="upload-list" class="upload-list"></div>
+    </section>
+
+    <!-- ============ SIGNATURES ============ -->
+    <section class="view" id="view-sign">
+      <div class="view-head"><h2>التوقيعات</h2><p>توقيعك ترسمه بإيدك مرة واحدة، أو ترفع صورة توقيعك، وتستخدمه على أي مستند.</p></div>
+      <div class="card">
+        <div class="pad-wrap">
+          <canvas id="sign-pad" width="900" height="360"></canvas>
+          <span class="pad-hint" id="pad-hint">ارسم توقيعك هنا بإصبعك</span>
+        </div>
+        <div class="row gap">
+          <button class="btn btn-ghost" id="btn-sign-clear">مسح</button>
+          <button class="btn btn-primary" id="btn-sign-save">حفظ التوقيع</button>
+        </div>
+        <button class="btn btn-outline wide" id="btn-sign-upload">ارفع صورة توقيع من ورقة</button>
+        <input type="file" id="sign-file" accept="image/*" hidden>
+      </div>
+      <div class="section-head"><h3>توقيعاتك</h3></div>
+      <div id="sign-list" class="sign-list"></div>
+      <p class="hint">التوقيع ده توقيع مرسوم بإيدك ومحفوظ على جهازك. مش توقيع إلكتروني معتمد قانونًا ومش بديل عن التوثيق الرسمي.</p>
+    </section>
+
+    <!-- ============ DOCS ============ -->
+    <section class="view" id="view-docs">
+      <div class="view-head"><h2>مستنداتي</h2><p>كل ملف صدّرته بيتحفظ هنا على جهازك.</p></div>
+      <div id="docs-list" class="doc-list"></div>
+    </section>
+
+    <!-- ============ SUBSCRIPTION ============ -->
+    <section class="view" id="view-plan">
+      <div class="view-head">
+        <h2>الاشتراك</h2>
+        <p>تجربة ٧ أيام بكل الميزات. بعدها تختار الخطة اللي تناسبك.</p>
+      </div>
+
+      <div class="trial-banner" id="trial-banner"><b>التجربة المجانية</b><span>كل الميزات مفتوحة</span></div>
+
+      <div class="cycle-toggle" role="tablist">
+        <button class="cycle-btn is-active" data-cycle="monthly" type="button">شهري</button>
+        <button class="cycle-btn" data-cycle="yearly" type="button">سنوي <span class="save">الأوفر</span></button>
+        <button class="cycle-btn" data-cycle="lifetime" type="button">مدى الحياة</button>
+      </div>
+
+      <div class="plan-grid">
+        <div class="plan free">
+          <h3>تجربة مجانية</h3>
+          <div class="price">0 <small>جنيه</small></div>
+          <p class="price-note">أول <span class="trial-days">7</span> أيام من أول تشغيل</p>
+          <ul>
+            <li><b>كل الميزات مفتوحة</b> مسح، PDF، Word، توقيع</li>
+            <li>تصدير بلا حد خلال التجربة</li>
+            <li>صفحات غير محدودة في الملف الواحد</li>
+            <li>من غير علامة مائية</li>
+          </ul>
+          <button class="btn btn-ghost wide" disabled>الخطة الحالية</button>
+        </div>
+
+        <div class="plan pro">
+          <span class="ribbon">الأكثر اختيارًا</span>
+          <h3>Zeko Scanner Pro</h3>
+          <div class="price"><span id="pro-price">100</span> <small id="pro-unit">جنيه / شهر</small></div>
+          <p class="price-note" id="pro-note">يتجدد شهريًا، وتقدر تلغي في أي وقت</p>
+          <ul>
+            <li><b>تصدير غير محدود</b> PDF و Word</li>
+            <li>توقيعات محفوظة بلا حد</li>
+            <li>دفعة صفحات كاملة في ملف واحد</li>
+            <li>أولوية في سرعة المعالجة</li>
+            <li>كل تحديثات المستقبل</li>
+          </ul>
+          <button class="btn btn-primary wide" id="btn-subscribe">اشترك في Pro</button>
+          <button class="btn btn-ghost wide" id="btn-activate">عندي كود تفعيل</button>
+        </div>
+      </div>
+
+      <div class="card" id="pay-box"></div>
+
+      <div class="pay-methods">
+        <span>الدفع هيبقى عن طريق</span>
+        <div class="pay-row">
+          <span class="pay-chip">إنستاباي</span>
+          <span class="pay-chip">محفظة موبايل</span>
+          <span class="pay-chip">بطاقة بنكية</span>
+        </div>
+      </div>
+
+      <div class="card note">
+        <b>التحصيل يدوي دلوقتي.</b>
+        <p>بتحوّل على رقم إنستاباي أو المحفظة اللي المالك بيحطه، وبتكتب رقم العملية، والاشتراك بيتفعّل بعد تأكيده من لوحة المالك. مفيش بوابة دفع مرخصة متوصلة، والأسعار قابلة للتغيير من الإعدادات من غير تحديث التطبيق.</p>
+      </div>
+    </section>
+
+    <section class="view" id="view-owner">
+      <div class="view-head">
+        <h2>لوحة المالك</h2>
+        <p>إدارة الاشتراكات والمستخدمين.</p>
+      </div>
+      <div id="owner-body"></div>
+    </section>
+
+    <!-- ============ ABOUT ============ -->
+    <section class="view" id="view-about">
+      <div class="owner-card">
+        <div class="monogram">MM</div>
+        <h2>Zeko Scanner</h2>
+        <p class="owner-ar" data-owner-ar>محمد ماجد، مالك ومطور</p>
+        <p class="owner-en" data-owner-en>ENG/ MOHAMED MAGED · OWNER &amp; DEVELOPER</p>
+        <p class="ver">الإصدار <span id="app-version">2.2.0</span></p>
+      </div>
+      <div class="card">
+        <h3>إيه اللي بيعمله</h3>
+        <ul class="about-list">
+          <li>مسح ضوئي بالكاميرا: صفحات متعددة، قص، تدوير، وتحسين الإضاءة.</li>
+          <li>تصدير PDF من الصفحات المصوّرة.</li>
+          <li>إنشاء مستندات نصية وتصديرها PDF أو Word بخط عربي حقيقي.</li>
+          <li>رفع صورة أو ملف TXT/DOCX وتحويله.</li>
+          <li>توقيع مرسوم أو مرفوع، يتحفظ على الجهاز ويتحط على الصفحة.</li>
+        </ul>
+        <h3>حاجات لازم تعرفها</h3>
+        <ul class="about-list honest">
+          <li>البرنامج بيشتغل جوه المتصفح، وكل ملفاتك بتفضل على جهازك — مفيش سيرفر بيشوف حاجة.</li>
+          <li>تحويل ورقة مسكانة لـ Word محتاج قراءة نص من صورة (OCR)، وجودته بتعتمد على وضوح الورقة.</li>
+          <li>التوقيع مرسوم ومحفوظ محليًا، ومش توقيع إلكتروني معتمد قانونًا.</li>
+        </ul>
+      </div>
+      <button class="link-btn owner-link" id="btn-owner-open" type="button">لوحة المالك</button>
+      <p class="foot">© <span id="year"></span> محمد ماجد — Zeko Scanner</p>
+    </section>
+
+  </main>
+
+  <nav class="tabbar">
+    <button class="tab active" data-go="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.5Z" stroke-linejoin="round"/></svg>
+      <span>الرئيسية</span>
+    </button>
+    <button class="tab" data-go="scan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" stroke-linecap="round"/><path d="M4 12h16" stroke-linecap="round"/></svg>
+      <span>مسح</span>
+    </button>
+    <button class="tab" data-go="create">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z" stroke-linejoin="round"/><path d="M14 3v4h4" stroke-linejoin="round"/><path d="M9 12h6M9 16h4" stroke-linecap="round"/></svg>
+      <span>إنشاء</span>
+    </button>
+    <button class="tab" data-go="docs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5" stroke-linecap="round"/></svg>
+      <span>ملفاتي</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+  <div class="overlay" id="overlay" hidden>
+    <div class="sheet" id="sheet"></div>
+  </div>
+  <div class="busy" id="busy" hidden>
+    <div class="spinner"></div>
+    <p id="busy-text">جاري التنفيذ…</p>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

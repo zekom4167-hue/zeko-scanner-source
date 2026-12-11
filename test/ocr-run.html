@@ -1,0 +1,75 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ocr-lab</title></head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+import { fitCanvas, warpPerspective, applyFilter } from '../src/imaging.js';
+import { detectPageQuad } from '../src/detect.js';
+import { ocrCanvas } from '../src/ocr.js';
+
+const GROUND = `شركة إكسل للمقاولات العامة
+التاريخ: 10 ديسمبر 2026 رقم العرض: 4521 العميل: الأستاذ محمود عبد الرحمن
+عرض سعر لأعمال الدهانات والتشطيبات
+بعد التحية، يسعدنا أن نتقدم لسيادتكم بعرض سعر لأعمال الدهانات الداخلية والخارجية للشقة الكائنة في مدينة نصر، وذلك وفق المواصفات التالية.
+أولا: أعمال الدهانات الداخلية تشمل سقف وجدران الشقة بالكامل، بمعجون ثلاث مرات ودهان بلاستيك عالي الجودة من إنتاج شركة سكيب أو ما يعادلها.
+ثانيا: أعمال الجبس بورد للأسقف في الصالة وغرفتين، مع تركيب كشافات ليد موفرة للطاقة.
+ثالثا: أعمال الكهرباء الخفيفة وتغيير المفاتيح والبرايز بما يتناسب مع التصميم الجديد.
+البند الكمية السعر
+دهانات داخلية 220 متر 18,000 جنيه
+جبس بورد 45 متر 9,500 جنيه
+كهرباء مقطوعة 6,200 جنيه
+الإجمالي 33,700 جنيه مصري
+مدة التنفيذ المتفق عليها خمسة عشر يوم عمل من تاريخ توقيع العقد، ويتم السداد على ثلاث دفعات متساوية.
+العرض ساري لمدة أسبوعين من تاريخه، والأسعار غير قابلة للتغيير خلال هذه المدة.
+للتواصل: 01001234567 العنوان: 15 شارع مصطفى النحاس، مدينة نصر، القاهرة`;
+
+function norm(s) {
+  return s
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\p{N} ]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const out = document.getElementById('out');
+try {
+  const img = new Image();
+  img.src = 'photo-page.jpg';
+  await img.decode();
+  const src = fitCanvas(img, 2400);
+  const quad = detectPageQuad(src, [[0.03,0.03],[0.97,0.03],[0.97,0.97],[0.03,0.97]]);
+  let page = warpPerspective(src, quad.map(([x,y]) => [x*src.width, y*src.height]), 2000);
+  const f = new URLSearchParams(location.search).get('filter') || 'bw'; page = applyFilter(page, f); window.__filter = f;
+  const t0 = performance.now();
+  const text = await ocrCanvas(page, (p) => { out.textContent = 'ocr ' + p + '%'; });
+  const secs = ((performance.now() - t0) / 1000).toFixed(1);
+
+  const g = norm(GROUND).split(' ');
+  const o = norm(text).split(' ');
+  // longest common subsequence on words = order-aware matches
+  const dp = Array.from({ length: g.length + 1 }, () => new Uint16Array(o.length + 1));
+  for (let i = 1; i <= g.length; i++) {
+    for (let j = 1; j <= o.length; j++) {
+      dp[i][j] = g[i-1] === o[j-1] ? dp[i-1][j-1] + 1 : Math.max(dp[i-1][j], dp[i][j-1]);
+    }
+  }
+  const matched = dp[g.length][o.length];
+  window.__result = {
+    seconds: secs,
+    groundWords: g.length,
+    ocrWords: o.length,
+    matched,
+    wordAccuracy: +(matched / g.length * 100).toFixed(1),
+    per10: +(matched / g.length * 10).toFixed(1),
+    text,
+  };
+  out.textContent = JSON.stringify(window.__result, null, 1);
+} catch (e) {
+  window.__result = { error: String(e && e.message || e) };
+  out.textContent = 'ERROR ' + (e && e.message || e);
+}
+</script>
+</body></html>

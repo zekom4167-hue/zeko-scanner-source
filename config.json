@@ -1,0 +1,11 @@
+{
+  "trialDays": 7,
+  "prices": {
+    "monthly": 100,
+    "yearly": 1000,
+    "lifetime": 1999
+  },
+  "payMethod": "إنستاباي",
+  "payNumber": "01003381110",
+  "payName": "محمد ماجد"
+}
