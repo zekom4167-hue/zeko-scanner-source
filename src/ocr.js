@@ -30,3 +30,13 @@ export async function ocrCanvas(canvas, onProgress) {
   const confidence = typeof data.confidence === 'number' ? Math.round(data.confidence) : null;
   return { text, words, confidence };
 }
+
+// Words with their positions, so a scanned table can be rebuilt as columns.
+export async function ocrCanvasWords(canvas, onProgress) {
+  const worker = await getWorker(onProgress);
+  const { data } = await worker.recognize(canvas);
+  const words = (data.words || [])
+    .filter((w) => w && w.text && w.bbox && String(w.text).trim())
+    .map((w) => ({ text: String(w.text).trim(), x0: w.bbox.x0, x1: w.bbox.x1, y0: w.bbox.y0, y1: w.bbox.y1 }));
+  return { text: data.text || '', words, width: canvas.width, height: canvas.height };
+}

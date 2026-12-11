@@ -409,8 +409,8 @@ input.field:focus,select.field:focus,textarea.field:focus{border-color:#22D3EE;b
 .doc-item .d-name{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
   line-height:1.45;word-break:break-word;font-size:13.5px}
 .doc-item .d-meta{font-size:11px;color:var(--muted);margin-top:2px}
-.d-acts{display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid #EEF2F7}
-.d-acts button{flex:1;padding:7px 4px;border-radius:10px;background:#F1F5F9;color:#334155;border:none;
+.d-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid #EEF2F7}
+.d-acts button{flex:1 1 28%;padding:7px 4px;border-radius:10px;background:#F1F5F9;color:#334155;border:none;
   font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
 .d-acts button.danger{background:#FDEDED;color:#C0392B}
 .d-acts button:active{transform:translateY(1px)}

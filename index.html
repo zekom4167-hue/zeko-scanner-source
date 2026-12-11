@@ -137,8 +137,21 @@
           <button class="btn btn-ghost" id="btn-scan-more">+ صفحة كمان</button>
           <button class="btn btn-primary" id="btn-export-pdf">تصدير PDF</button>
         </div>
+        <div class="wm-row">
+          <label class="wm-toggle"><input type="checkbox" id="wm-on"> علامة مائية على الصفحات</label>
+          <input id="wm-text" class="field" value="Zeko Scanner" placeholder="نص العلامة المائية" />
+        </div>
+        <div class="wm-row">
+          <label class="wm-toggle"><input type="checkbox" id="lock-on"> اقفل الـ PDF بكلمة سر</label>
+          <input id="lock-pass" class="field" type="password" placeholder="كلمة السر" autocomplete="new-password" hidden />
+          <p class="hint" id="lock-hint" hidden>الملف هيتفتح بالكلمة دي بس. مفيش استرجاع لو نسيتها.</p>
+        </div>
         <button class="btn btn-outline wide" id="btn-export-word">تصدير Word (قراءة نص عربي)</button>
         <button class="btn btn-ghost wide" id="btn-copy-text">استخراج النص ونسخه</button>
+        <div class="row gap export-extra">
+          <button class="btn btn-outline" id="btn-export-xlsx">تصدير Excel</button>
+          <button class="btn btn-outline" id="btn-export-pptx">تصدير عرض PowerPoint</button>
+        </div>
         <p class="hint">تصدير PDF بيحط كل صفحة زي ما هي. تصدير Word بيقرا النص العربي من الصورة. على ورقة بسيطة وواضحة بيوصل 8 كلمات صح من كل 10، وعلى مستند حقيقي فيه فقرات وجداول بينزل لـ4–6 — فاعتبرها مسودة تحتاج مراجعة.</p>
       </div>
     </section>
@@ -359,7 +372,7 @@
         <h2>Zeko Scanner</h2>
         <p class="owner-ar" data-owner-ar>محمد ماجد، مالك ومطور</p>
         <p class="owner-en" data-owner-en>ENG/ MOHAMED MAGED · OWNER &amp; DEVELOPER</p>
-        <p class="ver">الإصدار <span id="app-version">7.0.0</span></p>
+        <p class="ver">الإصدار <span id="app-version">7.1.0</span></p>
       </div>
       <div class="card">
         <h3>إيه اللي بيعمله</h3>

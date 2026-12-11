@@ -4,6 +4,8 @@ import { PLANS, startCheckout } from './payments.js';
 import { buildTextPdf } from './pdftext.js';
 import { buildDocx, readDocx } from './docx.js';
 import { buildImagePdf } from './pdfimage.js';
+import { writeImagePdf, extractJpegs } from './pdfsec.js';
+import { buildXlsx, buildPptx } from './office.js';
 import {
   makeCanvas,
   fitCanvas,
@@ -105,6 +107,7 @@ function persist() {
     signatures: state.signatures,
     quota: state.quota,
     pro: state.pro,
+    watermark: state.watermark,
     draft: state.createDraft,
   });
 }
@@ -114,6 +117,7 @@ function restore() {
   state.signatures = s.signatures || [];
   state.quota = s.quota || { date: todayKey(), count: 0 };
   state.pro = !!s.pro;
+  if (s.watermark) state.watermark = s.watermark;
   if (state.quota.date !== todayKey()) state.quota = { date: todayKey(), count: 0 };
   if (s.draft) {
     state.createDraft = s.draft;
@@ -245,9 +249,11 @@ function docRowHtml(d, opts = {}) {
       ${pick}
     </div>
     <div class="d-acts">
-      <button onclick="window.__zs.renameDoc('${d.id}')">غيّر الاسم</button>
+      <button onclick="window.__zs.renameDoc('${d.id}')">اسم</button>
       <button onclick="window.__zs.setDocFolder('${d.id}')">مجلد</button>
       <button onclick="window.__zs.downloadDoc('${d.id}')">حفظ</button>
+      ${kind === 'pdf' ? `<button onclick="window.__zs.compressDoc('${d.id}')">ضغط</button>
+      <button onclick="window.__zs.splitDoc('${d.id}')">تقسيم</button>` : ''}
       <button class="danger" onclick="window.__zs.removeDoc('${d.id}')">حذف</button>
     </div>
   </div>`;
@@ -424,6 +430,144 @@ async function mergeSelected() {
   }
 }
 
+function jpegToCanvas(bytes, maxSide) {
+  return new Promise((resolve, reject) => {
+    const blob = new Blob([bytes], { type: 'image/jpeg' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = makeCanvas(Math.round(img.width * scale), Math.round(img.height * scale));
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c);
+    };
+    img.onerror = (e) => {
+      URL.revokeObjectURL(url);
+      reject(e);
+    };
+    img.src = url;
+  });
+}
+
+async function compressDoc(id) {
+  const d = await getDoc(id);
+  if (!d) return;
+  if (d.type !== 'pdf') {
+    toast('الضغط بيشتغل على ملفات PDF بس');
+    return;
+  }
+  busy('بنضغط الملف…');
+  try {
+    const before = new Uint8Array(await d.blob.arrayBuffer());
+    const imgs = extractJpegs(before);
+    if (!imgs.length) {
+      toast('الملف ده مش صور مسكانة — مفيش حاجة أضغطها');
+      return;
+    }
+    const pages = [];
+    for (const jpg of imgs) {
+      const c = await jpegToCanvas(jpg, 1300);
+      const b = await canvasToBlob(c, 'image/jpeg', 0.62);
+      pages.push({ jpeg: new Uint8Array(await b.arrayBuffer()), width: c.width, height: c.height });
+    }
+    const after = writeImagePdf(pages, { pageMode: 'A4', margin: 16 });
+    if (after.length >= before.length) {
+      toast('الملف أصغر من كده فعلاً — مفيش داعي');
+      return;
+    }
+    const blob = new Blob([after], { type: 'application/pdf' });
+    const name = (d.name || 'مستند').replace(/\.pdf$/i, '') + ' - مضغوط.pdf';
+    await saveAndDeliver(blob, name, 'pdf');
+    const pct = Math.round((1 - after.length / before.length) * 100);
+    toast(`اتضغط ${pct}% — من ${(before.length / 1024).toFixed(0)} لـ ${(after.length / 1024).toFixed(0)} ك.ب`);
+    renderDocs();
+    renderHome();
+  } catch (e) {
+    console.error(e);
+    toast('الضغط فشل على الملف ده');
+  } finally {
+    unbusy();
+  }
+}
+
+async function splitDoc(id) {
+  const d = await getDoc(id);
+  if (!d || d.type !== 'pdf') {
+    toast('التقسيم للـ PDF بس');
+    return;
+  }
+  let count = 0;
+  try {
+    const src = await PDFDocument.load(new Uint8Array(await d.blob.arrayBuffer()));
+    count = src.getPageCount();
+  } catch (e) {
+    toast('مش قادر أقرا الملف ده');
+    return;
+  }
+  if (count < 2) {
+    toast('الملف صفحة واحدة — مفيش حاجة تتقسم');
+    return;
+  }
+  const mid = Math.max(1, Math.floor(count / 2));
+  openSheet(`
+    <h3>تقسيم الملف</h3>
+    <p class="sub">الملف فيه ${count} صفحة. اكتب رقم الصفحة اللي التقسيم يحصل بعدها، وهيطلعلك ملفين.</p>
+    <input id="sp-input" class="field" type="number" min="1" max="${count - 1}" value="${mid}" />
+    <button class="btn btn-primary wide" id="sp-go">قسّم</button>`);
+  $('#sp-go').addEventListener('click', async () => {
+    const at = parseInt((($('#sp-input') || {}).value || '0'), 10);
+    if (!(at >= 1 && at < count)) {
+      toast(`اكتب رقم من ١ لـ ${count - 1}`);
+      return;
+    }
+    closeSheet();
+    busy('بنقسّم الملف…');
+    try {
+      const bytes = new Uint8Array(await d.blob.arrayBuffer());
+      const base = (d.name || 'مستند').replace(/\.pdf$/i, '');
+      const parts = [
+        [0, at],
+        [at, count],
+      ];
+      let made = 0;
+      for (let i = 0; i < parts.length; i++) {
+        const [from, to] = parts[i];
+        const src = await PDFDocument.load(bytes);
+        const out = await PDFDocument.create();
+        const idx = [];
+        for (let pg = from; pg < to; pg++) idx.push(pg);
+        const pages = await out.copyPages(src, idx);
+        pages.forEach((pg) => out.addPage(pg));
+        out.setCreator('Zeko Scanner');
+        out.setProducer('Zeko Scanner — Mohamed Maged');
+        const outBytes = await out.save();
+        const blob = new Blob([outBytes], { type: 'application/pdf' });
+        await saveDoc({
+          id: 'doc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          name: `${base} - جزء ${i + 1}.pdf`,
+          folder: d.folder || '',
+          type: 'pdf',
+          size: blob.size,
+          date: Date.now(),
+          blob,
+        });
+        made += 1;
+      }
+      toast(`طلعوا ${made} ملفات`);
+      renderDocs();
+      renderHome();
+    } catch (e) {
+      console.error(e);
+      toast('التقسيم فشل');
+    } finally {
+      unbusy();
+    }
+  });
+}
+
 async function backupAll() {
   const docs = await listDocs(1000);
   if (!docs.length) {
@@ -496,6 +640,124 @@ async function restoreBackup(file) {
   }
 }
 
+async function scanTextParts() {
+  const { ocrCanvas } = await import('./ocr.js');
+  const parts = [];
+  for (let i = 0; i < state.pages.length; i++) {
+    $('#busy-text').textContent = `بنقرا صفحة ${i + 1} من ${state.pages.length}…`;
+    const c = renderForOcr(state.pages[i], 1700);
+    const res = await ocrCanvas(c, (m) => {
+      $('#busy-text').textContent = `بنقرا صفحة ${i + 1} من ${state.pages.length}… ${m}%`;
+    });
+    parts.push((res.text || '').trim());
+  }
+  return parts;
+}
+
+// بيحوّل كلمات الصفحة لصفوف وأعمدة: كل سطر صف، والمسافة الواسعة بين كلمتين
+// معناها عمود جديد، فالجدول اللي على الورقة يطلع جدول في Excel.
+function wordsToRows(words, pageWidth) {
+  if (!words.length) return [];
+  const sorted = words.slice().sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
+  const heights = sorted.map((w) => w.y1 - w.y0).sort((a, b) => a - b);
+  const medH = heights[Math.floor(heights.length / 2)] || 20;
+  const lines = [];
+  let cur = null;
+  for (const w of sorted) {
+    const mid = (w.y0 + w.y1) / 2;
+    if (!cur || Math.abs(mid - cur.mid) > medH * 0.7) {
+      cur = { mid, words: [w] };
+      lines.push(cur);
+    } else {
+      cur.words.push(w);
+      cur.mid = (cur.mid * (cur.words.length - 1) + mid) / cur.words.length;
+    }
+  }
+  const gapLimit = Math.max(medH * 1.6, pageWidth * 0.03);
+  return lines.map((line) => {
+    // العربي بيتقرا من اليمين للشمال: نبدأ من أقصى اليمين
+    const ws = line.words.slice().sort((a, b) => b.x0 - a.x0);
+    const cells = [];
+    let cell = [ws[0]];
+    for (let i = 1; i < ws.length; i++) {
+      if (ws[i - 1].x0 - ws[i].x1 > gapLimit) {
+        cells.push(cell);
+        cell = [ws[i]];
+      } else {
+        cell.push(ws[i]);
+      }
+    }
+    cells.push(cell);
+    return cells.map((c) => c.map((w) => w.text).join(' ').trim());
+  });
+}
+
+async function exportScanExcel() {
+  if (!state.pages.length) return;
+  if (!requireQuota()) return;
+  busy('بنقرا الصفحات عشان نحوّلها جدول…');
+  try {
+    const { ocrCanvasWords } = await import('./ocr.js');
+    const rows = [];
+    for (let i = 0; i < state.pages.length; i++) {
+      $('#busy-text').textContent = `بنقرا صفحة ${i + 1} من ${state.pages.length}…`;
+      const c = renderForOcr(state.pages[i], 1700);
+      const res = await ocrCanvasWords(c, (m) => {
+        $('#busy-text').textContent = `بنقرا صفحة ${i + 1} من ${state.pages.length}… ${m}%`;
+      });
+      if (state.pages.length > 1) rows.push([`صفحة ${i + 1}`]);
+      const pageRows = res.words.length
+        ? wordsToRows(res.words, res.width)
+        : (res.text || '')
+            .split('\n')
+            .map((l) => [l.trim()])
+            .filter((r) => r[0]);
+      pageRows.forEach((r) => {
+        if (r.some((c2) => c2)) rows.push(r);
+      });
+    }
+    if (!rows.length) {
+      toast('مفيش نص اتقرأ — مفيش حاجة تتحول');
+      return;
+    }
+    const bytes = buildXlsx(rows, 'البيانات');
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    if (!consumeExport()) return;
+    await saveAndDeliver(blob, `Zeko Scanner - جدول ${new Date().toLocaleDateString('ar-EG')}.xlsx`, 'xlsx');
+    toast(`الجدول جاهز — ${rows.length} صف`);
+  } catch (e) {
+    console.error(e);
+    toast('تحويل Excel فشل — محتاج نت لقراءة النص');
+  } finally {
+    unbusy();
+  }
+}
+
+async function exportScanPptx() {
+  if (!state.pages.length) return;
+  if (!requireQuota()) return;
+  busy('بنجهّز العرض…');
+  try {
+    const pages = [];
+    for (const p of state.pages) {
+      const c = renderPage(p, 1800);
+      if (p.sig) await stampSignature(c, p.sig);
+      const b = await canvasToBlob(c, 'image/jpeg', 0.9);
+      pages.push({ jpeg: new Uint8Array(await b.arrayBuffer()), width: c.width, height: c.height });
+    }
+    const bytes = buildPptx(pages);
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+    if (!consumeExport()) return;
+    await saveAndDeliver(blob, `Zeko Scanner - عرض ${new Date().toLocaleDateString('ar-EG')}.pptx`, 'pptx');
+    toast(`العرض جاهز — ${pages.length} شريحة`);
+  } catch (e) {
+    console.error(e);
+    toast('تحويل PowerPoint فشل');
+  } finally {
+    unbusy();
+  }
+}
+
 async function copyScanText() {
   if (!state.pages.length) {
     toast('مفيش صفحات');
@@ -503,16 +765,7 @@ async function copyScanText() {
   }
   busy('بنقرا النص من الصفحات…');
   try {
-    const { ocrCanvas } = await import('./ocr.js');
-    const parts = [];
-    for (let i = 0; i < state.pages.length; i++) {
-      $('#busy-text').textContent = `بنقرا صفحة ${i + 1} من ${state.pages.length}…`;
-      const c = renderForOcr(state.pages[i], 1700);
-      const res = await ocrCanvas(c, (m) => {
-        $('#busy-text').textContent = `بنقرا صفحة ${i + 1} من ${state.pages.length}… ${m}%`;
-      });
-      parts.push((res.text || '').trim());
-    }
+    const parts = await scanTextParts();
     const text = parts.join('\n\n').trim();
     openSheet(`
       <h3>النص اللي اتقرأ</h3>
@@ -1149,6 +1402,58 @@ async function fontBytes(family) {
   return { regular: reg, bold };
 }
 
+function bindWatermark() {
+  const on = $('#wm-on');
+  const text = $('#wm-text');
+  if (!on || !text) return;
+  on.checked = !!(state.watermark && state.watermark.on);
+  text.value = (state.watermark && state.watermark.text) || 'Zeko Scanner';
+  const apply = () => {
+    state.watermark = { on: !!on.checked, text: (text.value || '').trim() || 'Zeko Scanner' };
+    persist();
+    state.pages.forEach((p) => (p.thumb = null));
+    renderReview();
+  };
+  on.addEventListener('change', apply);
+  text.addEventListener('change', apply);
+  text.addEventListener('blur', apply);
+}
+
+function bindPdfLock() {
+  const on = $('#lock-on');
+  const pass = $('#lock-pass');
+  const hint = $('#lock-hint');
+  if (!on || !pass) return;
+  const sync = () => {
+    const locked = !!on.checked;
+    pass.hidden = !locked;
+    if (hint) hint.hidden = !locked;
+    if (!locked) pass.value = '';
+  };
+  on.addEventListener('change', sync);
+  sync();
+}
+
+function pdfPassword() {
+  const on = $('#lock-on');
+  const pass = $('#lock-pass');
+  if (!on || !pass || !on.checked) return '';
+  return (pass.value || '').trim();
+}
+
+async function stampSignature(canvas, sig) {
+  if (!sig || !sig.dataUrl) return;
+  const img = await new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = rej;
+    im.src = sig.dataUrl;
+  });
+  const ctx = canvas.getContext('2d');
+  const r = sig.rect || { x: 0.55, y: 0.78, w: 0.32, h: 0.1 };
+  ctx.drawImage(img, r.x * canvas.width, r.y * canvas.height, r.w * canvas.width, r.h * canvas.height);
+}
+
 async function exportScanPdf() {
   if (!state.pages.length) return;
   if (!requireQuota()) return;
@@ -1178,10 +1483,29 @@ async function exportScanPdf() {
       used = { ...preset, total };
       if (total <= preset.budget) break;
     }
-    const sigs = state.pages
-      .map((p, i) => (p.sig ? { id: p.sig.id, page: i, rect: p.sig.rect, png: dataUrlToBytes(p.sig.dataUrl) } : null))
-      .filter(Boolean);
-    const bytes = await buildImagePdf({ pages, pageMode: 'A4', margin: 16, sigs });
+    const pwd = pdfPassword();
+    let bytes;
+    if (pwd) {
+      if (pwd.length < 4) {
+        unbusy();
+        toast('كلمة السر لازم ٤ حروف على الأقل');
+        return;
+      }
+      // مسار مقفول: التوقيع بيترسم جوه الصفحة، والملف بيتكتب مشفّر
+      const locked = [];
+      for (const p of state.pages) {
+        const c = renderPage(p, 2200);
+        if (p.sig) await stampSignature(c, p.sig);
+        const b = await canvasToBlob(c, 'image/jpeg', 0.92);
+        locked.push({ jpeg: new Uint8Array(await b.arrayBuffer()), width: c.width, height: c.height });
+      }
+      bytes = writeImagePdf(locked, { pageMode: 'A4', margin: 16, password: pwd });
+    } else {
+      const sigs = state.pages
+        .map((p, i) => (p.sig ? { id: p.sig.id, page: i, rect: p.sig.rect, png: dataUrlToBytes(p.sig.dataUrl) } : null))
+        .filter(Boolean);
+      bytes = await buildImagePdf({ pages, pageMode: 'A4', margin: 16, sigs });
+    }
     const blob = new Blob([bytes], { type: 'application/pdf' });
     const name = `Zeko Scanner - مسح ${new Date().toLocaleDateString('ar-EG')}.pdf`;
     if (!consumeExport()) return;
@@ -2202,10 +2526,16 @@ function bindEvents() {
     if (nativeCameraAvailable()) shootNativeCamera();
     else showCamera();
   });
+  bindWatermark();
+  bindPdfLock();
   $('#btn-export-pdf').addEventListener('click', exportScanPdf);
   $('#btn-export-word').addEventListener('click', exportScanWord);
   const copyText = $('#btn-copy-text');
   if (copyText) copyText.addEventListener('click', copyScanText);
+  const xlsBtn = $('#btn-export-xlsx');
+  if (xlsBtn) xlsBtn.addEventListener('click', exportScanExcel);
+  const pptBtn = $('#btn-export-pptx');
+  if (pptBtn) pptBtn.addEventListener('click', exportScanPptx);
   const docsSearch = $('#docs-search');
   if (docsSearch)
     docsSearch.addEventListener('input', (e) => {
@@ -2419,6 +2749,10 @@ window.__zs = {
   setFolderAt,
   toggleDocSel,
   mergeSelected,
+  compressDoc,
+  splitDoc,
+  exportScanExcel,
+  exportScanPptx,
   backupAll,
   copyScanText,
   imageToPdf,
